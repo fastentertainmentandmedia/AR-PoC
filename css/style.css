@@ -109,12 +109,30 @@ footer a { color: var(--accent); text-decoration: none; }
 .modal .big-btn { margin-top: 8px; width: 100%; }
 
 /* ===== AR-карусель ===== */
+
+#mindar-section {
+  position: relative;
+  width: 100%;
+  min-height: 70vh;
+}
+
 #ar-container {
   position: relative;
   width: 100%;
   height: 70vh;
+  min-height: 400px;      /* страховка от схлопывания */
   overflow: hidden;
   background: #000;
+}
+
+#ar-container video,
+#ar-container canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
 }
 
 .ar-carousel {

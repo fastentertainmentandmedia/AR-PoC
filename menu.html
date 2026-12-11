@@ -6,18 +6,17 @@
   <title>AR-меню — Кафе «Зёрна»</title>
   <link rel="stylesheet" href="css/style.css" />
 
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-    }
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/jsm/"
   }
-  </script>
+}
+</script>
 </head>
 <body>
 
-  <!-- ===== AR-сцена ===== -->
   <section id="mindar-section">
     <div class="section-head">
       <h1>Наведите камеру на ветку</h1>
@@ -41,7 +40,6 @@
     import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
     import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 
-    // ===== Данные карусели (цвет-заглушка вместо картинки) =====
     const slides = [
       { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основа основ.',   color: '#6f4e37' },
       { title: 'Капучино',   text: 'Эспрессо + молоко + пена.',        color: '#b08968' },
@@ -49,7 +47,6 @@
       { title: 'Флэт уайт',  text: 'Двойной эспрессо + микропена.',    color: '#8b5e3c' },
     ];
 
-    // ===== Создаём DOM-карусель =====
     function buildCarousel() {
       const wrap = document.createElement('div');
       wrap.className = 'ar-carousel';
@@ -84,25 +81,26 @@
       return { wrap, track, dots };
     }
 
-    // ===== Инициализация AR =====
     document.addEventListener('DOMContentLoaded', async () => {
       const container = document.getElementById('ar-container');
       const overlay = document.getElementById('startOverlay');
       const startBtn = document.getElementById('startArBtn');
 
-const mindarThree = new MindARThree({
-  container,
-  imageTargetSrc: 'assets/targets/targets.mind',
-  filterMinCF: 0.0001,
-  filterBeta: 0.01,
-  uiScanning: 'no',   // ← отключает сканер
-  uiLoading: 'no',    // ← отключает экран загрузки
-  uiError: 'no',      // ← отключает экран ошибки
-});
+      // Ждём, пока layout стабилизируется, чтобы контейнер имел реальные размеры
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      const mindarThree = new MindARThree({
+        container,
+        imageTargetSrc: 'assets/targets/targets.mind',
+        filterMinCF: 0.0001,
+        filterBeta: 0.01,
+        uiScanning: 'no',
+        uiLoading: 'no',
+        uiError: 'no',
+      });
 
       const { renderer, cssRenderer, scene, cssScene, camera } = mindarThree;
 
-      // ===== Привязываем карусель к метке =====
       const anchor = mindarThree.addCSSAnchor(0);
 
       const { wrap, track, dots } = buildCarousel();
@@ -110,11 +108,10 @@ const mindarThree = new MindARThree({
       cssObj.scale.set(0.01, 0.01, 0.01);
       anchor.group.add(cssObj);
 
-      // ===== Логика свайпа =====
       let current = 0;
       let startX = 0;
       let dragging = false;
-      const slideWidth = 272; // 260px слайд + 12px отступ
+      const slideWidth = 272;
 
       function goTo(index) {
         current = Math.max(0, Math.min(slides.length - 1, index));
@@ -162,11 +159,20 @@ const mindarThree = new MindARThree({
         });
       });
 
-      // ===== Запуск камеры (без сканера) =====
       startBtn.addEventListener('click', async () => {
         try {
           await mindarThree.start();
           overlay.style.display = 'none';
+
+          // Принудительно обновляем размеры после старта камеры
+          setTimeout(() => {
+            if (renderer) renderer.setSize(container.clientWidth, container.clientHeight, false);
+            if (cssRenderer) cssRenderer.setSize(container.clientWidth, container.clientHeight);
+            if (camera) {
+              camera.aspect = container.clientWidth / container.clientHeight;
+              camera.updateProjectionMatrix();
+            }
+          }, 300);
 
           renderer.setAnimationLoop(() => {
             renderer.render(scene, camera);
