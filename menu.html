@@ -86,7 +86,6 @@
       const overlay = document.getElementById('startOverlay');
       const startBtn = document.getElementById('startArBtn');
 
-      // Ждём, пока layout стабилизируется, чтобы контейнер имел реальные размеры
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
       const mindarThree = new MindARThree({
@@ -162,9 +161,22 @@
       startBtn.addEventListener('click', async () => {
         try {
           await mindarThree.start();
+
+          // === КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: видео с камеры как фон сцены ===
+          const video = mindarThree.video;
+          video.muted = true;
+          video.playsInline = true;
+          if (video.paused) {
+            await video.play().catch(e => console.warn('video.play failed:', e));
+          }
+          const videoTexture = new THREE.VideoTexture(video);
+          videoTexture.minFilter = THREE.LinearFilter;
+          videoTexture.magFilter = THREE.LinearFilter;
+          scene.background = videoTexture;
+          // =========================================================
+
           overlay.style.display = 'none';
 
-          // Принудительно обновляем размеры после старта камеры
           setTimeout(() => {
             if (renderer) renderer.setSize(container.clientWidth, container.clientHeight, false);
             if (cssRenderer) cssRenderer.setSize(container.clientWidth, container.clientHeight);
