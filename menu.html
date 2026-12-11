@@ -107,6 +107,15 @@
       cssObj.scale.set(0.01, 0.01, 0.01);
       anchor.group.add(cssObj);
 
+      // === Только логи, без ручного управления visible ===
+      anchor.onTargetFound = () => {
+        console.log('[AR-DEBUG] 🎯 МЕТКА НАЙДЕНА');
+      };
+      anchor.onTargetLost = () => {
+        console.log('[AR-DEBUG] ❌ Метка потеряна');
+      };
+      // ==================================================
+
       let current = 0;
       let startX = 0;
       let dragging = false;
@@ -158,19 +167,16 @@
         });
       });
 
-      // Функция подгонки текстуры под пропорции экрана без растяжения
       function fitVideoTexture(texture, video, containerEl) {
         if (!video.videoWidth || !video.videoHeight) return;
         const videoAspect = video.videoWidth / video.videoHeight;
         const screenAspect = containerEl.clientWidth / containerEl.clientHeight;
 
         if (videoAspect > screenAspect) {
-          // Видео шире экрана — обрезаем по бокам
           const scale = screenAspect / videoAspect;
           texture.repeat.set(scale, 1);
           texture.offset.set((1 - scale) / 2, 0);
         } else {
-          // Видео выше экрана — обрезаем сверху/снизу
           const scale = videoAspect / screenAspect;
           texture.repeat.set(1, scale);
           texture.offset.set(0, (1 - scale) / 2);
@@ -189,7 +195,6 @@
             await video.play().catch(e => console.warn('video.play failed:', e));
           }
 
-          // Ждём реальных размеров видео
           if (!video.videoWidth) {
             await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));
           }
@@ -198,9 +203,7 @@
           videoTexture.minFilter = THREE.LinearFilter;
           videoTexture.magFilter = THREE.LinearFilter;
 
-          // Сохраняем пропорции
           fitVideoTexture(videoTexture, video, container);
-
           scene.background = videoTexture;
 
           overlay.style.display = 'none';
@@ -212,14 +215,21 @@
               camera.aspect = container.clientWidth / container.clientHeight;
               camera.updateProjectionMatrix();
             }
-            // Пересчитываем пропорции после изменения размера
             fitVideoTexture(videoTexture, video, container);
           }, 300);
 
-          // Обновляем пропорции при ресайзе окна
           window.addEventListener('resize', () => {
             fitVideoTexture(videoTexture, video, container);
           });
+
+          // Минимальный периодический лог: виден ли якорь и карусель
+          setInterval(() => {
+            console.log('[AR-DEBUG]', {
+              anchorGroupVisible: anchor.group?.visible,
+              cssObjVisible: cssObj.visible,
+              videoReady: video.readyState,
+            });
+          }, 5000);
 
           renderer.setAnimationLoop(() => {
             renderer.render(scene, camera);
