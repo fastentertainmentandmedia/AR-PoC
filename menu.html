@@ -6,153 +6,178 @@
   <title>AR-меню — Кафе «Зёрна»</title>
   <link rel="stylesheet" href="css/style.css" />
 
-  <!-- MindAR + A-Frame -->
-  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body>
 
-  <!-- ===== Сценарий 1: MindAR — наведение на картинку-метку ===== -->
+  <!-- ===== AR-сцена ===== -->
   <section id="mindar-section">
     <div class="section-head">
-      <h1>Наведите камеру на логотип</h1>
-      <p>Держите телефон над логотипом на стакане или обложке меню</p>
+      <h1>Наведите камеру на ветку</h1>
+      <p>Листайте карточки касаниями по экрану</p>
     </div>
 
-    <!-- A-Frame сцена с MindAR -->
-    <a-scene
-      mindar-image="imageTargetSrc: assets/targets/targets.mind; autoStart: false; uiLoading: no; uiError: no; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.01;"
-      color-space="sRGB"
-      renderer="colorManagement: true, physicallyCorrectLights"
-      vr-mode-ui="enabled: false"
-      device-orientation-permission-ui="enabled: false"
-      embedded
-      style="width: 100%; height: 70vh;">
+    <div id="ar-container"></div>
 
-      <a-assets>
-        <video
-          id="arVideo"
-          src="assets/video/video.webm"
-          loop
-          autoplay
-          muted
-          playsinline
-          crossorigin="anonymous">
-        </video>
-      </a-assets>
-
-      <!-- Камера с лучом для кликов по .clickable -->
-      <a-camera position="0 0 0" look-controls="enabled: false"
-                cursor="fuse: false; rayOrigin: mouse;"
-                raycaster="objects: .clickable">
-      </a-camera>
-
-      <!-- Цель 0: логотип -> видео + кнопка -->
-      <a-entity
-        mindar-image-target="targetIndex: 0"
-        position="0 0 0">
-
-        <!-- Видео -->
-        <a-video
-          src="#arVideo"
-          position="0 0.15 0"
-          width="0.7"
-          height="0.7"
-          rotation="90 0 0">
-        </a-video>
-
-<!-- Кнопка: сильно вперёд, чтобы гарантированно быть перед видео -->
-<!-- Кнопка: чистая плоскость, класс clickable -->
-<a-plane
-  class="clickable"
-  id="openModalBtn"
-  color="#b4653a"
-  opacity="0.95"
-  position="0 0.55 0.3"
-  width="0.45"
-  height="0.12"
-  rotation="90 0 0">
-</a-plane>
-
-<!-- Текст: entity + geometry, без класса clickable -->
-<a-entity
-  text="value: Подробнее; color: #ffffff; align: center; width: 0.6"
-  geometry="primitive: plane; width: 0.45; height: 0.12"
-  position="0 0.55 0.32">
-</a-entity>
-
-      </a-entity>
-
-    </a-scene>
-
-    <!-- Кнопка запуска камеры -->
     <div class="start-overlay" id="startOverlay">
       <button id="startArBtn" class="big-btn">Включить камеру</button>
       <p class="hint">Разрешите доступ к камере — видео не покидает ваш телефон</p>
     </div>
   </section>
 
-  <!-- ===== Модалка (обычный HTML поверх страницы) ===== -->
-  <div class="modal-backdrop" id="modalBackdrop" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <h2 id="modalTitle">Кофе «Зёрна»</h2>
-      <p>Это пример модального окна, которое открывается по клику на 3D-кнопку в AR-сцене.</p>
-      <p>Здесь может быть состав блюда, калорийность, кнопка «Добавить в заказ» или промокод.</p>
-      <button class="big-btn" id="closeModalBtn">Закрыть</button>
-    </div>
-  </div>
-
   <footer>
     <a href="index.html">← На главную</a>
   </footer>
 
-  <script>
-  document.addEventListener('DOMContentLoaded', () => {
-    const scene = document.querySelector('a-scene');
-    const overlay = document.getElementById('startOverlay');
-    const startBtn = document.getElementById('startArBtn');
-    const video = document.getElementById('arVideo');
+  <script type="module">
+    import * as THREE from 'three';
+    import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
+    import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 
-    const backdrop = document.getElementById('modalBackdrop');
-    const closeBtn = document.getElementById('closeModalBtn');
+    // ===== Данные карусели (цвет-заглушка вместо картинки) =====
+    const slides = [
+      { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основа основ.',   color: '#6f4e37' },
+      { title: 'Капучино',   text: 'Эспрессо + молоко + пена.',        color: '#b08968' },
+      { title: 'Латте',      text: 'Мягкий, с молочной пенкой.',       color: '#c9a27e' },
+      { title: 'Флэт уайт',  text: 'Двойной эспрессо + микропена.',    color: '#8b5e3c' },
+    ];
 
-    // Запуск камеры по кнопке
-    startBtn.addEventListener('click', async () => {
-      try {
-        await scene.systems['mindar-image-system'].start();
-        overlay.style.display = 'none';
-        if (video && video.paused) {
-          video.play().catch(err => console.warn('Видео не запустилось:', err));
-        }
-      } catch (e) {
-        console.error(e);
-        alert('Не удалось запустить камеру. Проверьте HTTPS и разрешение.');
-      }
-    });
+    // ===== Создаём DOM-карусель =====
+    function buildCarousel() {
+      const wrap = document.createElement('div');
+      wrap.className = 'ar-carousel';
 
-    // Клик по 3D-кнопке -> открыть модалку
-    // Вешаем после того, как a-scene загрузится
-    scene.addEventListener('loaded', () => {
-      const btn = document.querySelector('#openModalBtn');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          backdrop.hidden = false;
+      const track = document.createElement('div');
+      track.className = 'ar-carousel-track';
+
+      slides.forEach((s) => {
+        const slide = document.createElement('div');
+        slide.className = 'ar-slide';
+        slide.innerHTML = `
+          <div class="ar-slide-img" style="background:${s.color}"></div>
+          <div class="ar-slide-body">
+            <h3>${s.title}</h3>
+            <p>${s.text}</p>
+          </div>
+        `;
+        track.appendChild(slide);
+      });
+
+      wrap.appendChild(track);
+
+      const dots = document.createElement('div');
+      dots.className = 'ar-dots';
+      slides.forEach((_, i) => {
+        const d = document.createElement('span');
+        d.className = 'ar-dot' + (i === 0 ? ' active' : '');
+        dots.appendChild(d);
+      });
+      wrap.appendChild(dots);
+
+      return { wrap, track, dots };
+    }
+
+    // ===== Инициализация AR =====
+    document.addEventListener('DOMContentLoaded', async () => {
+      const container = document.getElementById('ar-container');
+      const overlay = document.getElementById('startOverlay');
+      const startBtn = document.getElementById('startArBtn');
+
+const mindarThree = new MindARThree({
+  container,
+  imageTargetSrc: 'assets/targets/targets.mind',
+  filterMinCF: 0.0001,
+  filterBeta: 0.01,
+  uiScanning: 'no',   // ← отключает сканер
+  uiLoading: 'no',    // ← отключает экран загрузки
+  uiError: 'no',      // ← отключает экран ошибки
+});
+
+      const { renderer, cssRenderer, scene, cssScene, camera } = mindarThree;
+
+      // ===== Привязываем карусель к метке =====
+      const anchor = mindarThree.addCSSAnchor(0);
+
+      const { wrap, track, dots } = buildCarousel();
+      const cssObj = new CSS3DObject(wrap);
+      cssObj.scale.set(0.01, 0.01, 0.01);
+      anchor.group.add(cssObj);
+
+      // ===== Логика свайпа =====
+      let current = 0;
+      let startX = 0;
+      let dragging = false;
+      const slideWidth = 272; // 260px слайд + 12px отступ
+
+      function goTo(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        track.style.transform = `translateX(${-current * slideWidth}px)`;
+        [...dots.children].forEach((d, i) => {
+          d.classList.toggle('active', i === current);
         });
-      } else {
-        console.warn('Кнопка #openModalBtn не найдена в сцене');
       }
-    });
 
-    // Закрытие модалки
-    closeBtn.addEventListener('click', () => {
-      backdrop.hidden = true;
-    });
+      function onStart(x) {
+        dragging = true;
+        startX = x;
+        track.style.transition = 'none';
+      }
 
-    // Закрытие по клику на фон
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) backdrop.hidden = true;
+      function onMove(x) {
+        if (!dragging) return;
+        const dx = x - startX;
+        track.style.transform = `translateX(${-current * slideWidth + dx}px)`;
+      }
+
+      function onEnd(x) {
+        if (!dragging) return;
+        dragging = false;
+        track.style.transition = 'transform 0.25s ease';
+        const dx = x - startX;
+        const threshold = slideWidth * 0.25;
+        if (dx < -threshold) goTo(current + 1);
+        else if (dx > threshold) goTo(current - 1);
+        else goTo(current);
+      }
+
+      wrap.addEventListener('touchstart', e => onStart(e.touches[0].clientX), { passive: true });
+      wrap.addEventListener('touchmove',  e => onMove(e.touches[0].clientX),  { passive: true });
+      wrap.addEventListener('touchend',   e => onEnd(e.changedTouches[0].clientX));
+
+      wrap.addEventListener('mousedown', e => onStart(e.clientX));
+      window.addEventListener('mousemove', e => onMove(e.clientX));
+      window.addEventListener('mouseup',   e => onEnd(e.clientX));
+
+      [...dots.children].forEach((d, i) => {
+        d.addEventListener('click', () => {
+          track.style.transition = 'transform 0.25s ease';
+          goTo(i);
+        });
+      });
+
+      // ===== Запуск камеры (без сканера) =====
+      startBtn.addEventListener('click', async () => {
+        try {
+          await mindarThree.start();
+          overlay.style.display = 'none';
+
+          renderer.setAnimationLoop(() => {
+            renderer.render(scene, camera);
+            cssRenderer.render(cssScene, camera);
+          });
+        } catch (e) {
+          console.error(e);
+          alert('Не удалось запустить камеру. Проверьте HTTPS и разрешение.');
+        }
+      });
     });
-  });
-</script>
+  </script>
 </body>
 </html>
