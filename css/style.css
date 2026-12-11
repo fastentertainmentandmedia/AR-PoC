@@ -198,3 +198,71 @@ footer a { color: var(--accent); text-decoration: none; }
 .ar-dot.active {
   background: #b4653a;
 }
+
+/* ===== AR-оверлей и карусель ===== */
+#ar-container {
+  position: relative;
+  width: 100%;
+  height: 70vh;
+  overflow: hidden;
+  background: #000;
+}
+
+.ar-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;   /* слой не блокирует свайпы */
+  z-index: 10;
+}
+.ar-overlay[hidden] { display: none; }
+
+.ar-carousel {
+  position: absolute;
+  width: 260px;
+  transform: translate(-50%, -100%); /* центрируем над точкой метки */
+  pointer-events: auto;              /* сама карусель ловит касания */
+  overflow: hidden;
+  border-radius: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: left 0.05s linear, top 0.05s linear;
+}
+
+.ar-carousel-track {
+  display: flex;
+  transition: transform 0.25s ease;
+  will-change: transform;
+}
+
+.ar-slide {
+  width: 260px;
+  flex: 0 0 260px;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  margin-right: 12px;
+}
+
+.ar-slide-img { width: 100%; height: 140px; }
+
+.ar-slide-body { padding: 12px 14px 16px; }
+.ar-slide-body h3 { font-size: 16px; margin: 0 0 4px; color: #2b2320; }
+.ar-slide-body p { font-size: 13px; margin: 0; color: #6a5a50; line-height: 1.4; }
+
+.ar-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ar-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+.ar-dot.active { background: #b4653a; }
