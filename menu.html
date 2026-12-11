@@ -158,22 +158,50 @@
         });
       });
 
+      // Функция подгонки текстуры под пропорции экрана без растяжения
+      function fitVideoTexture(texture, video, containerEl) {
+        if (!video.videoWidth || !video.videoHeight) return;
+        const videoAspect = video.videoWidth / video.videoHeight;
+        const screenAspect = containerEl.clientWidth / containerEl.clientHeight;
+
+        if (videoAspect > screenAspect) {
+          // Видео шире экрана — обрезаем по бокам
+          const scale = screenAspect / videoAspect;
+          texture.repeat.set(scale, 1);
+          texture.offset.set((1 - scale) / 2, 0);
+        } else {
+          // Видео выше экрана — обрезаем сверху/снизу
+          const scale = videoAspect / screenAspect;
+          texture.repeat.set(1, scale);
+          texture.offset.set(0, (1 - scale) / 2);
+        }
+        texture.needsUpdate = true;
+      }
+
       startBtn.addEventListener('click', async () => {
         try {
           await mindarThree.start();
 
-          // === КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: видео с камеры как фон сцены ===
           const video = mindarThree.video;
           video.muted = true;
           video.playsInline = true;
           if (video.paused) {
             await video.play().catch(e => console.warn('video.play failed:', e));
           }
+
+          // Ждём реальных размеров видео
+          if (!video.videoWidth) {
+            await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));
+          }
+
           const videoTexture = new THREE.VideoTexture(video);
           videoTexture.minFilter = THREE.LinearFilter;
           videoTexture.magFilter = THREE.LinearFilter;
+
+          // Сохраняем пропорции
+          fitVideoTexture(videoTexture, video, container);
+
           scene.background = videoTexture;
-          // =========================================================
 
           overlay.style.display = 'none';
 
@@ -184,7 +212,14 @@
               camera.aspect = container.clientWidth / container.clientHeight;
               camera.updateProjectionMatrix();
             }
+            // Пересчитываем пропорции после изменения размера
+            fitVideoTexture(videoTexture, video, container);
           }, 300);
+
+          // Обновляем пропорции при ресайзе окна
+          window.addEventListener('resize', () => {
+            fitVideoTexture(videoTexture, video, container);
+          });
 
           renderer.setAnimationLoop(() => {
             renderer.render(scene, camera);
