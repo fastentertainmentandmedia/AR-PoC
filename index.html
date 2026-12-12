@@ -413,9 +413,7 @@
 
           if (duckModel) duckModel.visible = true;
 
-          // ===== Показываем кнопку затвора =====
           shutterBtn.hidden = false;
-          // ======================================
 
           console.log('[AR] Контент активирован, карусель в', frozenX, frozenY);
         }
@@ -430,11 +428,14 @@
       };
       // ==============================
 
-      // ===== Кнопка затвора: снимок AR-сцены =====
+      // ===== Кнопка затвора: снимок AR-сцены с моделью =====
       shutterBtn.addEventListener('click', () => {
-        const video = mindarThree.video;
-        const glCanvas = renderer.domElement;
+        // КРИТИЧНО: принудительно рендерим сцену ПРЯМО СЕЙЧАС,
+        // чтобы WebGL-буфер содержал актуальный кадр (видео + утка).
+        // Без этого буфер может быть уже очищен, и модель «исчезнет».
+        renderer.render(scene, camera);
 
+        // Сразу же, синхронно, копируем содержимое canvas на 2D-холст.
         const w = container.clientWidth;
         const h = container.clientHeight;
 
@@ -442,22 +443,18 @@
         snapshotCanvas.height = h;
         const ctx = snapshotCanvas.getContext('2d');
 
-        // 1. Кадр с камеры
-        if (video && video.videoWidth > 0) {
-          ctx.drawImage(video, 0, 0, w, h);
-        }
+        // glCanvas уже содержит и видео (scene.background), и утку.
+        // Отдельно рисовать video не нужно — это дало бы двойное наложение.
+        ctx.drawImage(renderer.domElement, 0, 0, w, h);
 
-        // 2. 3D-объекты (утка) поверх — canvas прозрачный
-        ctx.drawImage(glCanvas, 0, 0, w, h);
-
-        // 3. Скачиваем
+        // Скачиваем
         const dataUrl = snapshotCanvas.toDataURL('image/png');
         const link = document.createElement('a');
-        link.download = 'cafe-ar-snapshot.png';
+        link.download = 'cafe-ar-photo.png';
         link.href = dataUrl;
         link.click();
 
-        console.log('[AR] Снимок сохранён');
+        console.log('[AR] Фото сохранено (с моделью)');
       });
       // ============================================
 
