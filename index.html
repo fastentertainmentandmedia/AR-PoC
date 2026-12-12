@@ -47,8 +47,15 @@
   <script type="module">
     import * as THREE from 'three';
     import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
     const LERP_FACTOR = 0.08;
+
+    // ===== Экранная позиция утки (NDC: x -1..1, y -1..1) =====
+    // (0.75, -0.55) — правый нижний угол; z = -1 — на расстоянии 1 от камеры
+    const DUCK_SCREEN_POS = new THREE.Vector3(0, -0.8, -1);
+    // =========================================================
 
     const slides = [
       { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основной.',        color: '#6f4e37' },
@@ -107,6 +114,44 @@
 
       const { renderer, scene, camera } = mindarThree;
       const anchor = mindarThree.addAnchor(0);
+
+      // ===== 3D-модель duck.glb — независимая от карусели =====
+      const clock = new THREE.Clock();
+      let duckMixer = null;
+      let duckModel = null;
+
+      const dracoLoader = new DRACOLoader();
+      dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+
+      const loader = new GLTFLoader();
+      loader.setDRACOLoader(dracoLoader);
+
+      loader.load(
+        'assets/models/duck.glb',
+        (gltf) => {
+          duckModel = gltf.scene;
+
+          duckModel.scale.set(1.2, 1.2, 1.2);
+          duckModel.rotation.x = Math.PI / 2;
+          duckModel.rotation.z = -Math.PI / 2;
+          duckModel.rotation.y = -Math.PI / 2;
+
+          // ВАЖНО: добавляем в scene, а не в anchor.group —
+          // утка не привязана к метке
+          scene.add(duckModel);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            duckMixer = new THREE.AnimationMixer(duckModel);
+            const action = duckMixer.clipAction(gltf.animations[0]);
+            action.play();
+          }
+        },
+        undefined,
+        (error) => {
+          console.error('Ошибка загрузки duck.glb:', error);
+        }
+      );
+      // =====================================================
 
       // ===== Свайп-логика =====
       let current = 0;
@@ -200,16 +245,39 @@
         carousel.style.top = `${smoothY}px`;
       }
 
+      // ===== Независимая позиция утки на экране =====
+      function updateDuckPosition() {
+        if (!duckModel) return;
+        // unproject переводит NDC-координаты в мировые, используя текущую камеру
+        duckModel.position.copy(DUCK_SCREEN_POS).unproject(camera);
+        // Утка смотрит на камеру — чтобы всегда была «лицом» к пользователю
+        duckModel.lookAt(camera.position);
+      }
+      // ===========================================
+
       anchor.onTargetFound = () => {
         arOverlay.hidden = false;
         anchor.group.visible = true;
-        scanHint.hidden = true;   // метка найдена — подсказка не нужна
+        scanHint.hidden = true;
       };
       anchor.onTargetLost = () => {
         arOverlay.hidden = true;
         anchor.group.visible = false;
-        scanHint.hidden = false;  // метка потеряна — снова показываем подсказку
+        scanHint.hidden = false;
       };
+
+      // ===== Освещение для 3D-модели =====
+      const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+      scene.add(ambientLight);
+
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+      directionalLight.position.set(1, 2, 1);
+      scene.add(directionalLight);
+
+      const backLight = new THREE.DirectionalLight(0xffffff, 0.6);
+      backLight.position.set(-1, 1, -1);
+      scene.add(backLight);
+      // =====================================
 
       // ===== Запуск камеры по кнопке ОК =====
       introOkBtn.addEventListener('click', async () => {
@@ -232,7 +300,6 @@
           fitVideoTexture(videoTexture, video, container);
           scene.background = videoTexture;
 
-          // Показываем подсказку, пока метка не найдена
           scanHint.hidden = false;
 
           setTimeout(() => {
@@ -247,6 +314,11 @@
           });
 
           renderer.setAnimationLoop(() => {
+            const delta = clock.getDelta();
+            if (duckMixer) duckMixer.update(delta);
+
+            updateDuckPosition();   // утка в фиксированной точке экрана
+
             renderer.render(scene, camera);
             updateOverlayPosition();
           });
