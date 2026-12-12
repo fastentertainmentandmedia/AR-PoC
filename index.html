@@ -236,8 +236,35 @@
             duckAction = duckMixer.clipAction(gltf.animations[0]);
           }
 
+          // ===== lil-gui для отладки =====
           const gui = new GUI({ title: 'Duck Debug' });
+
+          // Видимость
           gui.add(duckModel, 'visible').name('Duck Visible');
+
+          // Масштаб — синхронизирован с duckScale (жесты)
+          const scaleCtrl = gui.add({ value: duckScale }, 'value', 0.1, 3, 0.05)
+            .name('Scale')
+            .onChange(v => { duckScale = v; });
+
+          // Поворот Y — синхронизирован с duckRotationY (жесты)
+          const rotYCtrl = gui.add({ value: duckRotationY }, 'value', -Math.PI, Math.PI, 0.05)
+            .name('Rot Y')
+            .onChange(v => { duckRotationY = v; });
+
+          // Повороты X и Z — напрямую (жестами не управляются, но для отладки полезны)
+          gui.add(duckModel.rotation, 'x', -Math.PI, Math.PI, 0.05).name('Rot X');
+          gui.add(duckModel.rotation, 'z', -Math.PI, Math.PI, 0.05).name('Rot Z');
+
+          // Экранная позиция (NDC) — синхронизирована со смещениями от жестов
+          gui.add(DUCK_SCREEN_POS, 'x', -1, 1, 0.05).name('Screen X');
+          gui.add(DUCK_SCREEN_POS, 'y', -1, 1, 0.05).name('Screen Y');
+          gui.add(DUCK_SCREEN_POS, 'z', -2, -0.1, 0.05).name('Screen Z');
+
+          // Смещения от жестов — чтобы видеть, куда утка «уехала»
+          gui.add({ get x() { return duckOffsetX; }, set x(v) { duckOffsetX = v; } }, 'x', -1, 1, 0.05).name('Offset X');
+          gui.add({ get y() { return duckOffsetY; }, set y(v) { duckOffsetY = v; } }, 'y', -1, 1, 0.05).name('Offset Y');
+          // =================================
         },
         undefined,
         (error) => {
