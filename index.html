@@ -57,9 +57,7 @@
     const DUCK_SCREEN_POS = new THREE.Vector3(0.75, -0.55, -1);
     // =========================================================
 
-    // ===== Фиксированная позиция карусели после «отвязки» от метки =====
-    // (в пикселях, относительно левого верхнего угла контейнера)
-    // Если null — карусель встанет в центр экрана при первом срабатывании
+    // ===== Фиксированная стартовая позиция карусели после «отвязки» =====
     const CAROUSEL_FIXED_POS = null;
     // ==================================================================
 
@@ -139,7 +137,7 @@
       const pointer = new THREE.Vector2();
 
       container.addEventListener('pointerdown', (event) => {
-        if (!duckModel) return;
+        if (!duckModel || !duckModel.visible) return;   // ← тап только если утка видна
 
         const rect = container.getBoundingClientRect();
         pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -167,6 +165,10 @@
           duckModel.scale.set(0.7, 0.7, 0.7);
           duckModel.rotation.set(0, 0, 0);
 
+          // ===== Утка скрыта до активации =====
+          duckModel.visible = false;
+          // ====================================
+
           scene.add(duckModel);
 
           if (gltf.animations && gltf.animations.length > 0) {
@@ -188,6 +190,9 @@
           gui.add(DUCK_SCREEN_POS, 'x', -1, 1, 0.05).name('Screen X');
           gui.add(DUCK_SCREEN_POS, 'y', -1, 1, 0.05).name('Screen Y');
           gui.add(DUCK_SCREEN_POS, 'z', -2, -0.1, 0.05).name('Screen Z');
+
+          // Отладка видимости утки
+          gui.add(duckModel, 'visible').name('Duck Visible');
           // =================================
         },
         undefined,
@@ -197,7 +202,12 @@
       );
       // =====================================================
 
-      // ===== Свайп-логика =====
+      // ===== Состояние «контент активирован» =====
+      let contentActivated = false;
+      let frozenX = null;
+      let frozenY = null;
+
+      // ===== Свайп-логика (карусель) =====
       let current = 0;
       let startX = 0;
       let dragging = false;
@@ -241,6 +251,85 @@
         });
       });
 
+      // ===== Перетаскивание карусели по экрану =====
+      let dragCarousel = false;
+      let carouselStartX = 0;
+      let carouselStartY = 0;
+      let carouselOriginX = 0;
+      let carouselOriginY = 0;
+      let carouselMoved = false;
+
+      carousel.addEventListener('touchstart', (e) => {
+        if (!contentActivated) return;
+        const t = e.touches[0];
+        dragCarousel = true;
+        carouselMoved = false;
+        carouselStartX = t.clientX;
+        carouselStartY = t.clientY;
+        carouselOriginX = frozenX ?? 0;
+        carouselOriginY = frozenY ?? 0;
+        carousel.style.transition = 'none';
+      }, { passive: true });
+
+      carousel.addEventListener('touchmove', (e) => {
+        if (!dragCarousel) return;
+        const t = e.touches[0];
+        const dx = t.clientX - carouselStartX;
+        const dy = t.clientY - carouselStartY;
+
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+          carouselMoved = true;
+          dragging = false;
+        }
+
+        frozenX = carouselOriginX + dx;
+        frozenY = carouselOriginY + dy;
+        carousel.style.left = `${frozenX}px`;
+        carousel.style.top = `${frozenY}px`;
+      }, { passive: true });
+
+      carousel.addEventListener('touchend', () => {
+        if (!dragCarousel) return;
+        dragCarousel = false;
+        carousel.style.transition = '';
+      });
+
+      // Мышь (для дебага на десктопе)
+      carousel.addEventListener('mousedown', (e) => {
+        if (!contentActivated) return;
+        dragCarousel = true;
+        carouselMoved = false;
+        carouselStartX = e.clientX;
+        carouselStartY = e.clientY;
+        carouselOriginX = frozenX ?? 0;
+        carouselOriginY = frozenY ?? 0;
+        carousel.style.transition = 'none';
+        e.preventDefault();
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!dragCarousel) return;
+        const dx = e.clientX - carouselStartX;
+        const dy = e.clientY - carouselStartY;
+
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+          carouselMoved = true;
+          dragging = false;
+        }
+
+        frozenX = carouselOriginX + dx;
+        frozenY = carouselOriginY + dy;
+        carousel.style.left = `${frozenX}px`;
+        carousel.style.top = `${frozenY}px`;
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!dragCarousel) return;
+        dragCarousel = false;
+        carousel.style.transition = '';
+      });
+      // ============================================
+
       function fitVideoTexture(texture, video, el) {
         if (!video.videoWidth || !video.videoHeight) return;
         const va = video.videoWidth / video.videoHeight;
@@ -257,18 +346,11 @@
         texture.needsUpdate = true;
       }
 
-      // ===== Состояние «контент активирован» =====
-      // После первого onTargetFound контент отвязывается от метки и остаётся на экране
-      let contentActivated = false;
-      let frozenX = null;
-      let frozenY = null;
-
       const tempVec = new THREE.Vector3();
       let smoothX = null;
       let smoothY = null;
 
       function updateOverlayPosition() {
-        // Если контент уже активирован — карусель стоит на месте
         if (contentActivated) {
           arOverlay.hidden = false;
           if (frozenX !== null) {
@@ -278,7 +360,6 @@
           return;
         }
 
-        // До активации — карусель следует за меткой (как раньше)
         if (!anchor.group.visible) {
           arOverlay.hidden = true;
           smoothX = null;
@@ -307,7 +388,7 @@
       }
 
       function updateDuckPosition() {
-        if (!duckModel) return;
+        if (!duckModel || !duckModel.visible) return;   // ← не двигаем скрытую утку
         duckModel.position.copy(DUCK_SCREEN_POS).unproject(camera);
 
         if (duckBounce > 0) {
@@ -316,12 +397,11 @@
         }
       }
 
-      // ===== Метка как триггер: при первом срабатывании «замораживаем» карусель =====
+      // ===== Метка как триггер =====
       anchor.onTargetFound = () => {
         if (!contentActivated) {
           contentActivated = true;
 
-          // Вычисляем позицию карусели: либо фиксированная, либо по центру экрана
           if (CAROUSEL_FIXED_POS) {
             frozenX = CAROUSEL_FIXED_POS.x;
             frozenY = CAROUSEL_FIXED_POS.y;
@@ -330,7 +410,11 @@
             frozenY = container.clientHeight / 2;
           }
 
-          console.log('[AR] Контент активирован, карусель зафиксирована в', frozenX, frozenY);
+          // ===== Утка появляется вместе с контентом =====
+          if (duckModel) duckModel.visible = true;
+          // ===============================================
+
+          console.log('[AR] Контент активирован, карусель в', frozenX, frozenY);
         }
 
         arOverlay.hidden = false;
@@ -338,12 +422,10 @@
         scanHint.hidden = true;
       };
 
-      // Потеря метки больше не скрывает контент — он уже «отвязан»
       anchor.onTargetLost = () => {
         anchor.group.visible = false;
-        // Не скрываем arOverlay и не показываем scanHint — контент остался
       };
-      // ==========================================================================
+      // ==============================
 
       // ===== Освещение для 3D-модели =====
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
@@ -358,7 +440,7 @@
       scene.add(backLight);
       // =====================================
 
-      // ===== Запуск камеры: модалка скрыта, старт автоматический =====
+      // ===== Запуск камеры =====
       async function startAR() {
         try {
           await mindarThree.start();
@@ -386,8 +468,6 @@
             camera.updateProjectionMatrix();
             fitVideoTexture(videoTexture, video, container);
 
-            // Если контент уже активирован, а размер окна изменился —
-            // пересчитываем фиксированную позицию по центру
             if (contentActivated && !CAROUSEL_FIXED_POS) {
               frozenX = container.clientWidth / 2;
               frozenY = container.clientHeight / 2;
