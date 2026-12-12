@@ -129,24 +129,22 @@
       let duckAction = null;
       let duckBounce = 0;
 
-      // Для жестов утки
-      let duckOffsetX = 0;          // смещение утки по X (в NDC)
-      let duckOffsetY = 0;          // смещение утки по Y (в NDC)
-      let duckScale = 0.7;          // масштаб утки
-      let duckRotationY = 0;        // поворот утки вокруг Y (радианы)
+      let duckOffsetX = 0;
+      let duckOffsetY = 0;
+      let duckScale = 0.7;
+      let duckRotationY = 0;
 
       const dracoLoader = new DRACOLoader();
       dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
 
-      // ===== Raycaster =====
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
 
       // ===== Жесты по утке =====
       let duckGestureActive = false;
-      let duckGestureType = null;   // 'drag' | 'pinch' | 'rotate'
+      let duckGestureType = null;
       let duckStartX = 0, duckStartY = 0;
       let duckStartOffsetX = 0, duckStartOffsetY = 0;
       let duckStartScale = 0.7;
@@ -176,7 +174,6 @@
         duckStartOffsetY = duckOffsetY;
       });
 
-      // Двухпальцевые жесты (pinch / rotate) — через touch
       container.addEventListener('touchstart', (e) => {
         if (!duckModel || !duckModel.visible) return;
         if (e.touches.length === 2 && hitDuck(e.touches[0].clientX, e.touches[0].clientY)) {
@@ -196,11 +193,9 @@
           const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
           const angle = Math.atan2(t1.clientY - t0.clientY, t1.clientX - t0.clientX);
 
-          // Масштаб
           duckScale = duckStartScale * (dist / lastTouchDist);
           duckScale = Math.max(0.2, Math.min(3, duckScale));
 
-          // Поворот
           duckRotationY = duckStartRotationY + (angle - lastTouchAngle);
         }
       }, { passive: true });
@@ -269,6 +264,9 @@
         [...dots.children].forEach((d, i) => {
           d.classList.toggle('active', i === current);
         });
+        [...track.children].forEach((slide, i) => {
+          slide.classList.toggle('active-slide', i === current);
+        });
       }
 
       function onStart(x) { dragging = true; startX = x; track.style.transition = 'none'; }
@@ -301,8 +299,7 @@
         });
       });
 
-      // ===== Перетаскивание карусели (по заголовку/фрейму) =====
-      // Тащим только за саму карточку, но не за трек слайдов, чтобы не конфликтовать со свайпом
+      // ===== Перетаскивание карусели =====
       let dragCarousel = false;
       let carouselStartX = 0;
       let carouselStartY = 0;
@@ -312,7 +309,6 @@
       carousel.addEventListener('touchstart', (e) => {
         if (!contentActivated || carouselCollapsed) return;
         const t = e.touches[0];
-        // Если касание по точкам или свайп-треку — не тащим карточку
         if (e.target.closest('.ar-dots')) return;
 
         dragCarousel = true;
@@ -329,7 +325,6 @@
         const dx = t.clientX - carouselStartX;
         const dy = t.clientY - carouselStartY;
 
-        // Если движение по X больше, чем по Y — это свайп слайдов, отменяем драг
         if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
           dragCarousel = false;
           return;
@@ -412,13 +407,11 @@
       function updateDuckPosition() {
         if (!duckModel || !duckModel.visible) return;
 
-        // Базовая позиция из NDC + смещение от жестов
         const pos = DUCK_SCREEN_POS.clone();
         pos.x += duckOffsetX;
         pos.y += duckOffsetY;
         duckModel.position.copy(pos).unproject(camera);
 
-        // Масштаб и поворот
         duckModel.scale.set(duckScale, duckScale, duckScale);
         duckModel.rotation.y = duckRotationY;
 
@@ -456,22 +449,49 @@
       };
       // ==============================
 
-      // ===== Кнопка затвора =====
+      // ===== Кнопка затвора: сохранение в галерею через Web Share API =====
       shutterBtn.addEventListener('click', () => {
+        // 1. Принудительно рендерим сцену, чтобы буфер содержал актуальный кадр
         renderer.render(scene, camera);
+
         const w = container.clientWidth;
         const h = container.clientHeight;
         snapshotCanvas.width = w;
         snapshotCanvas.height = h;
         const ctx = snapshotCanvas.getContext('2d');
         ctx.drawImage(renderer.domElement, 0, 0, w, h);
-        const dataUrl = snapshotCanvas.toDataURL('image/png');
-        const link = document.createElement('a');
-        link.download = 'cafe-ar-photo.png';
-        link.href = dataUrl;
-        link.click();
+
+        // 2. Превращаем canvas в Blob и предлагаем сохранить через системное меню
+        snapshotCanvas.toBlob(async (blob) => {
+          if (!blob) return;
+
+          const file = new File([blob], 'cafe-ar-photo.png', { type: 'image/png' });
+
+          // 3. Web Share API с файлом — откроет системное меню «Поделиться»
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: 'AR-фото из кафе «Зёрна»',
+              });
+              console.log('[AR] Пользователь выбрал действие в системном меню');
+            } catch (err) {
+              // Пользователь отменил — ничего не делаем
+              console.log('[AR] Шеринг отменён:', err);
+            }
+          } else {
+            // 4. Запасной вариант: скачивание (старые браузеры)
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = 'cafe-ar-photo.png';
+            link.href = url;
+            link.click();
+            URL.revokeObjectURL(url);
+            console.log('[AR] Web Share API недоступен — скачано в Загрузки');
+          }
+        }, 'image/png');
       });
-      // ============================================
+      // ================================================================
 
       // ===== Освещение =====
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
