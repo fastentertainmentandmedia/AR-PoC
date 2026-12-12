@@ -34,7 +34,7 @@ body {
   cursor: pointer;
 }
 
-/* ===== Полноэкранный AR-контейнер ===== */
+/* ===== AR-оверлей и карусель ===== */
 #ar-container {
   position: fixed;
   inset: 0;
@@ -52,7 +52,6 @@ body {
   object-fit: cover;
 }
 
-/* ===== Оверлей карусели ===== */
 .ar-overlay {
   position: absolute;
   inset: 0;
@@ -67,7 +66,7 @@ body {
   width: 220px;
   transform: translate(-50%, -100%);
   pointer-events: auto;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 24px;
 
   background: rgba(255, 255, 255, 0.12);
@@ -83,11 +82,37 @@ body {
   -webkit-user-select: none;
 }
 
+/* ===== Иконка свернуть/развернуть + перетаскивание ===== */
+.carousel-handle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  z-index: 10;
+  cursor: grab;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.carousel-handle:active { cursor: grabbing; }
+
 /* ===== Трек слайдов ===== */
 .ar-carousel-track {
   display: flex;
   transition: transform 0.25s ease;
   will-change: transform;
+  border-radius: 24px 24px 0 0;
+  overflow: hidden;
 }
 
 /* ===== Вертикальный слайд ===== */
@@ -108,7 +133,6 @@ body {
   flex-shrink: 0;
   position: relative;
 }
-
 .ar-slide-img::after {
   content: "";
   position: absolute;
@@ -129,7 +153,6 @@ body {
   -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
-
 .ar-slide-body h3 {
   font-size: 17px;
   font-weight: 600;
@@ -137,7 +160,6 @@ body {
   color: #ffffff;
   letter-spacing: 0.01em;
 }
-
 .ar-slide-body p {
   font-size: 13px;
   margin: 0;
@@ -145,7 +167,7 @@ body {
   line-height: 1.45;
 }
 
-/* ===== Точки-индикаторы ===== */
+/* ===== Точки ===== */
 .ar-dots {
   display: flex;
   justify-content: center;
@@ -153,20 +175,47 @@ body {
   padding: 10px 0 12px;
   background: rgba(0, 0, 0, 0.30);
   border-top: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 0 0 24px 24px;
 }
-
 .ar-dot {
-  width: 7px;
-  height: 7px;
+  width: 7px; height: 7px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.30);
   transition: background 0.2s ease, transform 0.2s ease;
   cursor: pointer;
 }
-
 .ar-dot.active {
   background: #ffffff;
   transform: scale(1.25);
+}
+
+/* ===== Свёрнутая карусель: только иконка ===== */
+.ar-carousel.collapsed {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+}
+.ar-carousel.collapsed:active { cursor: grabbing; }
+
+/* Скрываем всё содержимое, кроме иконки */
+.ar-carousel.collapsed .ar-carousel-track,
+.ar-carousel.collapsed .ar-dots {
+  display: none;
+}
+
+/* Иконка в свёрнутом состоянии — по центру */
+.ar-carousel.collapsed .carousel-handle {
+  position: static;
+  width: 36px;
+  height: 36px;
+  margin: 0;
 }
 
 /* ===== Подсказка-сканировщик внизу ===== */
