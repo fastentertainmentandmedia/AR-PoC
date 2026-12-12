@@ -7,6 +7,13 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
@@ -15,41 +22,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.hero {
-  text-align: center;
-  padding: 48px 20px 24px;
-}
-.hero h1 { font-size: 2rem; letter-spacing: -0.02em; }
-.subtitle { color: #7a6a5f; margin-top: 8px; font-size: 0.95rem; }
-
-.cards {
-  display: grid;
-  gap: 16px;
-  padding: 16px 20px 40px;
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.card {
-  display: block;
-  background: var(--card);
-  border-radius: 20px;
-  padding: 20px;
-  text-decoration: none;
-  color: var(--ink);
-  box-shadow: 0 2px 12px rgba(43, 35, 32, 0.06);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.card:active { transform: scale(0.98); }
-.card-icon { font-size: 1.6rem; }
-.card h2 { font-size: 1.15rem; margin: 8px 0 4px; }
-.card p { font-size: 0.9rem; color: #7a6a5f; }
-.cta { display: inline-block; margin-top: 12px; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
-
-.section-head { text-align: center; padding: 20px 20px 8px; }
-.section-head h1, .section-head h2 { font-size: 1.3rem; }
-.section-head p { font-size: 0.85rem; color: #7a6a5f; margin-top: 4px; }
-
+/* ===== Кнопка ===== */
 .big-btn {
   background: var(--accent);
   color: #fff;
@@ -61,66 +34,10 @@ body {
   cursor: pointer;
 }
 
-.start-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: rgba(250, 247, 242, 0.92);
-  backdrop-filter: blur(6px);
-  z-index: 10;
-}
-.hint { font-size: 0.8rem; color: #7a6a5f; max-width: 260px; text-align: center; }
-
-footer {
-  text-align: center;
-  padding: 24px 20px 40px;
-  font-size: 0.8rem;
-  color: #9a8a7f;
-}
-footer a { color: var(--accent); text-decoration: none; }
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 20px;
-}
-.modal-backdrop[hidden] { display: none; }
-
-.modal {
-  background: #fff;
-  color: #2b2320;
-  border-radius: 20px;
-  padding: 24px;
-  max-width: 360px;
-  width: 100%;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
-}
-.modal h2 { margin-bottom: 12px; font-size: 1.2rem; }
-.modal p { font-size: 0.95rem; color: #5a4a40; margin-bottom: 10px; }
-.modal .big-btn { margin-top: 8px; width: 100%; }
-
-/* ===== AR-карусель ===== */
-
-#mindar-section {
-  position: relative;
-  width: 100%;
-  min-height: 70vh;
-}
-
+/* ===== Полноэкранный AR-контейнер ===== */
 #ar-container {
-  position: relative;
-  width: 100%;
-  height: 70vh;
-  min-height: 400px;      /* страховка от схлопывания */
+  position: fixed;
+  inset: 0;
   overflow: hidden;
   background: #000;
 }
@@ -135,79 +52,7 @@ footer a { color: var(--accent); text-decoration: none; }
   object-fit: cover;
 }
 
-.ar-carousel {
-  width: 260px;
-  overflow: hidden;
-  border-radius: 16px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.ar-carousel-track {
-  display: flex;
-  transition: transform 0.25s ease;
-  will-change: transform;
-}
-
-.ar-slide {
-  width: 260px;
-  flex: 0 0 260px;
-  background: #fff;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  margin-right: 12px;
-}
-
-.ar-slide-img {
-  width: 100%;
-  height: 140px;
-}
-
-.ar-slide-body {
-  padding: 12px 14px 16px;
-}
-.ar-slide-body h3 {
-  font-size: 16px;
-  margin: 0 0 4px;
-  color: #2b2320;
-}
-.ar-slide-body p {
-  font-size: 13px;
-  margin: 0;
-  color: #6a5a50;
-  line-height: 1.4;
-}
-
-.ar-dots {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
-}
-.ar-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
-  transition: background 0.2s ease;
-  cursor: pointer;
-}
-.ar-dot.active {
-  background: #b4653a;
-}
-
-/* ===== AR-оверлей и карусель ===== */
-#ar-container {
-  position: relative;
-  width: 100%;
-  height: 70vh;
-  overflow: hidden;
-  background: #000;
-}
-
+/* ===== Оверлей карусели ===== */
 .ar-overlay {
   position: absolute;
   inset: 0;
@@ -216,7 +61,7 @@ footer a { color: var(--accent); text-decoration: none; }
 }
 .ar-overlay[hidden] { display: none; }
 
-/* --- Стеклянная карточка --- */
+/* ===== Стеклянная карточка ===== */
 .ar-carousel {
   position: absolute;
   width: 220px;
@@ -236,17 +81,16 @@ footer a { color: var(--accent); text-decoration: none; }
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   user-select: none;
   -webkit-user-select: none;
-  /*transition: left 0.05s linear, top 0.05s linear;*/
 }
 
-/* --- Трек слайдов --- */
+/* ===== Трек слайдов ===== */
 .ar-carousel-track {
   display: flex;
   transition: transform 0.25s ease;
   will-change: transform;
 }
 
-/* --- Вертикальный слайд --- */
+/* ===== Вертикальный слайд ===== */
 .ar-slide {
   width: 220px;
   flex: 0 0 220px;
@@ -257,7 +101,7 @@ footer a { color: var(--accent); text-decoration: none; }
 }
 .ar-slide:last-child { border-right: none; }
 
-/* --- Верх: цветной блок --- */
+/* ===== Верх: цветной блок ===== */
 .ar-slide-img {
   width: 100%;
   height: 180px;
@@ -265,7 +109,6 @@ footer a { color: var(--accent); text-decoration: none; }
   position: relative;
 }
 
-/* Блик поверх цветного блока */
 .ar-slide-img::after {
   content: "";
   position: absolute;
@@ -278,7 +121,7 @@ footer a { color: var(--accent); text-decoration: none; }
   pointer-events: none;
 }
 
-/* --- Низ: контрастный текст --- */
+/* ===== Низ: контрастный текст ===== */
 .ar-slide-body {
   padding: 14px 16px 18px;
   background: rgba(0, 0, 0, 0.35);
@@ -302,7 +145,7 @@ footer a { color: var(--accent); text-decoration: none; }
   line-height: 1.45;
 }
 
-/* --- Точки --- */
+/* ===== Точки-индикаторы ===== */
 .ar-dots {
   display: flex;
   justify-content: center;
@@ -324,4 +167,94 @@ footer a { color: var(--accent); text-decoration: none; }
 .ar-dot.active {
   background: #ffffff;
   transform: scale(1.25);
+}
+
+/* ===== Подсказка-сканировщик внизу ===== */
+.scan-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 38vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(0, 0, 0, 0.15) 60%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+.scan-hint[hidden] { display: none; }
+
+.scan-hint-frame {
+  width: 70%;
+  max-width: 320px;
+  aspect-ratio: 1 / 1;
+  border: 2px dashed rgba(255, 255, 255, 0.75);
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+  animation: scanPulse 2s ease-in-out infinite;
+}
+.scan-hint-frame span {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@keyframes scanPulse {
+  0%, 100% { opacity: 0.75; }
+  50%      { opacity: 1; }
+}
+
+/* ===== Модалка-инструкция ===== */
+.intro-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 24px;
+}
+.intro-backdrop[hidden] { display: none; }
+
+.intro-modal {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 24px;
+  padding: 28px 24px;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  color: #ffffff;
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.intro-modal h2 {
+  font-size: 1.3rem;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.intro-modal p {
+  font-size: 0.95rem;
+  margin-bottom: 20px;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.5;
+}
+.intro-modal .big-btn {
+  width: 100%;
 }

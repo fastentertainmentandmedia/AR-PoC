@@ -2,29 +2,260 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Кафе «Зёрна» — AR-меню3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AR-меню — Кафе «Зёрна»</title>
   <link rel="stylesheet" href="css/style.css" />
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.147.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
-  <header class="hero">
-    <h1>Кафе «Зёрна»</h1>
-    <p class="subtitle">Наведите камеру на QR-код на столе — и блюда оживут</p>
-  </header>
 
-  <main class="cards">
-    <a class="card" href="menu.html">
-      <span class="card-icon">🍰</span>
-      <h2>Оживающее меню</h2>
-      <p>Наведите камеру на обложку меню или логотип на стакане — появится 3D-модель блюда.</p>
-      <span class="cta">Открыть AR →</span>
-    </a>
-  </main>
+  <!-- ===== Полноэкранный AR-контейнер ===== -->
+  <div id="ar-container">
+    <!-- Карусель как HTML-оверлей -->
+    <div id="ar-overlay" class="ar-overlay" hidden>
+      <div class="ar-carousel" id="arCarousel">
+        <div class="ar-carousel-track" id="arTrack"></div>
+        <div class="ar-dots" id="arDots"></div>
+      </div>
+    </div>
 
-  <footer>
-    <p>Работает в мобильном браузере. Нужен HTTPS (GitHub Pages даёт его автоматически).</p>
-  </footer>
+    <!-- Полупрозрачная область-подсказка внизу -->
+    <div id="scanHint" class="scan-hint" hidden>
+      <div class="scan-hint-frame">
+        <span>Поместите метку в эту область</span>
+      </div>
+    </div>
+  </div>
 
-  <script type="module" src="js/app.js"></script>
+  <!-- ===== Модалка с инструкцией ===== -->
+  <div class="intro-backdrop" id="introBackdrop">
+    <div class="intro-modal" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+      <h2 id="introTitle">AR-меню</h2>
+      <p>Наведите камеру на метку на столе или стакане — появится карусель с блюдами.</p>
+      <button class="big-btn" id="introOkBtn">ОК</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
+
+    const LERP_FACTOR = 0.08;
+
+    const slides = [
+      { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основной.',        color: '#6f4e37' },
+      { title: 'Капучино',   text: 'Эспрессо + молоко + пена.',        color: '#b08968' },
+      { title: 'Латте',      text: 'Мягкий, с молочной пенкой.',       color: '#c9a27e' },
+      { title: 'Флэт уайт',  text: 'Двойной эспрессо + микропена.',    color: '#8b5e3c' },
+    ];
+
+    function buildCarouselInDOM() {
+      const track = document.getElementById('arTrack');
+      const dots = document.getElementById('arDots');
+
+      slides.forEach((s) => {
+        const slide = document.createElement('div');
+        slide.className = 'ar-slide';
+        slide.innerHTML = `
+          <div class="ar-slide-img" style="background:${s.color}"></div>
+          <div class="ar-slide-body">
+            <h3>${s.title}</h3>
+            <p>${s.text}</p>
+          </div>
+        `;
+        track.appendChild(slide);
+      });
+
+      slides.forEach((_, i) => {
+        const d = document.createElement('span');
+        d.className = 'ar-dot' + (i === 0 ? ' active' : '');
+        dots.appendChild(d);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const container = document.getElementById('ar-container');
+      const introBackdrop = document.getElementById('introBackdrop');
+      const introOkBtn = document.getElementById('introOkBtn');
+      const scanHint = document.getElementById('scanHint');
+      const arOverlay = document.getElementById('ar-overlay');
+      const carousel = document.getElementById('arCarousel');
+      const track = document.getElementById('arTrack');
+      const dots = document.getElementById('arDots');
+
+      buildCarouselInDOM();
+
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+      const mindarThree = new MindARThree({
+        container,
+        imageTargetSrc: 'assets/targets/targets.mind',
+        filterMinCF: 0.0001,
+        filterBeta: 0.01,
+        uiScanning: 'no',
+        uiLoading: 'no',
+        uiError: 'no',
+      });
+
+      const { renderer, scene, camera } = mindarThree;
+      const anchor = mindarThree.addAnchor(0);
+
+      // ===== Свайп-логика =====
+      let current = 0;
+      let startX = 0;
+      let dragging = false;
+      const slideWidth = 272;
+
+      function goTo(index) {
+        current = Math.max(0, Math.min(slides.length - 1, index));
+        track.style.transform = `translateX(${-current * slideWidth}px)`;
+        [...dots.children].forEach((d, i) => {
+          d.classList.toggle('active', i === current);
+        });
+      }
+
+      function onStart(x) { dragging = true; startX = x; track.style.transition = 'none'; }
+      function onMove(x) {
+        if (!dragging) return;
+        track.style.transform = `translateX(${-current * slideWidth + (x - startX)}px)`;
+      }
+      function onEnd(x) {
+        if (!dragging) return;
+        dragging = false;
+        track.style.transition = 'transform 0.25s ease';
+        const dx = x - startX;
+        const threshold = slideWidth * 0.25;
+        if (dx < -threshold) goTo(current + 1);
+        else if (dx > threshold) goTo(current - 1);
+        else goTo(current);
+      }
+
+      carousel.addEventListener('touchstart', e => onStart(e.touches[0].clientX), { passive: true });
+      carousel.addEventListener('touchmove',  e => onMove(e.touches[0].clientX),  { passive: true });
+      carousel.addEventListener('touchend',   e => onEnd(e.changedTouches[0].clientX));
+      carousel.addEventListener('mousedown', e => onStart(e.clientX));
+      window.addEventListener('mousemove', e => onMove(e.clientX));
+      window.addEventListener('mouseup',   e => onEnd(e.clientX));
+
+      [...dots.children].forEach((d, i) => {
+        d.addEventListener('click', () => {
+          track.style.transition = 'transform 0.25s ease';
+          goTo(i);
+        });
+      });
+
+      function fitVideoTexture(texture, video, el) {
+        if (!video.videoWidth || !video.videoHeight) return;
+        const va = video.videoWidth / video.videoHeight;
+        const sa = el.clientWidth / el.clientHeight;
+        if (va > sa) {
+          const s = sa / va;
+          texture.repeat.set(s, 1);
+          texture.offset.set((1 - s) / 2, 0);
+        } else {
+          const s = va / sa;
+          texture.repeat.set(1, s);
+          texture.offset.set(0, (1 - s) / 2);
+        }
+        texture.needsUpdate = true;
+      }
+
+      const tempVec = new THREE.Vector3();
+      let smoothX = null;
+      let smoothY = null;
+
+      function updateOverlayPosition() {
+        if (!anchor.group.visible) {
+          arOverlay.hidden = true;
+          smoothX = null;
+          smoothY = null;
+          return;
+        }
+        arOverlay.hidden = false;
+
+        anchor.group.getWorldPosition(tempVec);
+        tempVec.project(camera);
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        const targetX = (tempVec.x * 0.5 + 0.5) * w;
+        const targetY = (-tempVec.y * 0.5 + 0.5) * h;
+
+        if (smoothX === null) {
+          smoothX = targetX;
+          smoothY = targetY;
+        } else {
+          smoothX += (targetX - smoothX) * LERP_FACTOR;
+          smoothY += (targetY - smoothY) * LERP_FACTOR;
+        }
+
+        carousel.style.left = `${smoothX}px`;
+        carousel.style.top = `${smoothY}px`;
+      }
+
+      anchor.onTargetFound = () => {
+        arOverlay.hidden = false;
+        anchor.group.visible = true;
+        scanHint.hidden = true;   // метка найдена — подсказка не нужна
+      };
+      anchor.onTargetLost = () => {
+        arOverlay.hidden = true;
+        anchor.group.visible = false;
+        scanHint.hidden = false;  // метка потеряна — снова показываем подсказку
+      };
+
+      // ===== Запуск камеры по кнопке ОК =====
+      introOkBtn.addEventListener('click', async () => {
+        introBackdrop.hidden = true;
+        try {
+          await mindarThree.start();
+
+          const video = mindarThree.video;
+          video.muted = true;
+          video.playsInline = true;
+          if (video.paused) await video.play().catch(() => {});
+
+          if (!video.videoWidth) {
+            await new Promise(r => video.addEventListener('loadedmetadata', r, { once: true }));
+          }
+
+          const videoTexture = new THREE.VideoTexture(video);
+          videoTexture.minFilter = THREE.LinearFilter;
+          videoTexture.magFilter = THREE.LinearFilter;
+          fitVideoTexture(videoTexture, video, container);
+          scene.background = videoTexture;
+
+          // Показываем подсказку, пока метка не найдена
+          scanHint.hidden = false;
+
+          setTimeout(() => {
+            renderer.setSize(container.clientWidth, container.clientHeight, false);
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            fitVideoTexture(videoTexture, video, container);
+          }, 300);
+
+          window.addEventListener('resize', () => {
+            fitVideoTexture(videoTexture, video, container);
+          });
+
+          renderer.setAnimationLoop(() => {
+            renderer.render(scene, camera);
+            updateOverlayPosition();
+          });
+        } catch (e) {
+          console.error(e);
+          alert('Не удалось запустить камеру. Проверьте HTTPS и разрешение.');
+        }
+      });
+    });
+  </script>
 </body>
 </html>
