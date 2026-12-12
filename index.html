@@ -33,6 +33,12 @@
         <span>Поместите метку в эту область</span>
       </div>
     </div>
+
+    <!-- Кнопка затвора (скрыта до активации) -->
+    <button id="shutterBtn" class="shutter-btn" hidden aria-label="Сделать снимок">📸</button>
+
+    <!-- Скрытый canvas для снимка -->
+    <canvas id="snapshotCanvas" style="display:none;"></canvas>
   </div>
 
   <!-- ===== Модалка с инструкцией (СКРЫТА для дебага) ===== -->
@@ -101,6 +107,8 @@
       const carousel = document.getElementById('arCarousel');
       const track = document.getElementById('arTrack');
       const dots = document.getElementById('arDots');
+      const shutterBtn = document.getElementById('shutterBtn');
+      const snapshotCanvas = document.getElementById('snapshotCanvas');
 
       buildCarouselInDOM();
 
@@ -137,7 +145,7 @@
       const pointer = new THREE.Vector2();
 
       container.addEventListener('pointerdown', (event) => {
-        if (!duckModel || !duckModel.visible) return;   // ← тап только если утка видна
+        if (!duckModel || !duckModel.visible) return;
 
         const rect = container.getBoundingClientRect();
         pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -164,10 +172,7 @@
 
           duckModel.scale.set(0.7, 0.7, 0.7);
           duckModel.rotation.set(0, 0, 0);
-
-          // ===== Утка скрыта до активации =====
           duckModel.visible = false;
-          // ====================================
 
           scene.add(duckModel);
 
@@ -176,7 +181,6 @@
             duckAction = duckMixer.clipAction(gltf.animations[0]);
           }
 
-          // ===== lil-gui для отладки =====
           const gui = new GUI({ title: 'Duck Debug' });
 
           gui.add(duckModel.scale, 'x', 0.1, 3, 0.05)
@@ -191,9 +195,7 @@
           gui.add(DUCK_SCREEN_POS, 'y', -1, 1, 0.05).name('Screen Y');
           gui.add(DUCK_SCREEN_POS, 'z', -2, -0.1, 0.05).name('Screen Z');
 
-          // Отладка видимости утки
           gui.add(duckModel, 'visible').name('Duck Visible');
-          // =================================
         },
         undefined,
         (error) => {
@@ -294,7 +296,6 @@
         carousel.style.transition = '';
       });
 
-      // Мышь (для дебага на десктопе)
       carousel.addEventListener('mousedown', (e) => {
         if (!contentActivated) return;
         dragCarousel = true;
@@ -388,7 +389,7 @@
       }
 
       function updateDuckPosition() {
-        if (!duckModel || !duckModel.visible) return;   // ← не двигаем скрытую утку
+        if (!duckModel || !duckModel.visible) return;
         duckModel.position.copy(DUCK_SCREEN_POS).unproject(camera);
 
         if (duckBounce > 0) {
@@ -410,9 +411,11 @@
             frozenY = container.clientHeight / 2;
           }
 
-          // ===== Утка появляется вместе с контентом =====
           if (duckModel) duckModel.visible = true;
-          // ===============================================
+
+          // ===== Показываем кнопку затвора =====
+          shutterBtn.hidden = false;
+          // ======================================
 
           console.log('[AR] Контент активирован, карусель в', frozenX, frozenY);
         }
@@ -426,6 +429,37 @@
         anchor.group.visible = false;
       };
       // ==============================
+
+      // ===== Кнопка затвора: снимок AR-сцены =====
+      shutterBtn.addEventListener('click', () => {
+        const video = mindarThree.video;
+        const glCanvas = renderer.domElement;
+
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+
+        snapshotCanvas.width = w;
+        snapshotCanvas.height = h;
+        const ctx = snapshotCanvas.getContext('2d');
+
+        // 1. Кадр с камеры
+        if (video && video.videoWidth > 0) {
+          ctx.drawImage(video, 0, 0, w, h);
+        }
+
+        // 2. 3D-объекты (утка) поверх — canvas прозрачный
+        ctx.drawImage(glCanvas, 0, 0, w, h);
+
+        // 3. Скачиваем
+        const dataUrl = snapshotCanvas.toDataURL('image/png');
+        const link = document.createElement('a');
+        link.download = 'cafe-ar-snapshot.png';
+        link.href = dataUrl;
+        link.click();
+
+        console.log('[AR] Снимок сохранён');
+      });
+      // ============================================
 
       // ===== Освещение для 3D-модели =====
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
