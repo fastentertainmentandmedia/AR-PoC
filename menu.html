@@ -47,6 +47,11 @@
     import * as THREE from 'three';
     import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
+    // ===== Константы сглаживания =====
+    // 0.05 — очень плавно (заметная задержка), 0.3 — почти без задержки
+    const LERP_FACTOR = 0.15;
+    // ================================
+
     const slides = [
       { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основа основ.',   color: '#6f4e37' },
       { title: 'Капучино',   text: 'Эспрессо + молоко + пена.',        color: '#b08968' },
@@ -166,12 +171,18 @@
         texture.needsUpdate = true;
       }
 
-      // ===== Проекция 3D-позиции якоря в экранные координаты =====
+      // ===== Проекция 3D-позиции якоря в экранные координаты со сглаживанием =====
       const tempVec = new THREE.Vector3();
+
+      // Сглаженная позиция карусели (в пикселях)
+      let smoothX = null;
+      let smoothY = null;
 
       function updateOverlayPosition() {
         if (!anchor.group.visible) {
           arOverlay.hidden = true;
+          smoothX = null; // сброс, чтобы при появлении не было рывка
+          smoothY = null;
           return;
         }
         arOverlay.hidden = false;
@@ -183,15 +194,21 @@
         // Переводим в пиксели контейнера
         const w = container.clientWidth;
         const h = container.clientHeight;
-        const x = (tempVec.x * 0.5 + 0.5) * w;
-        const y = (-tempVec.y * 0.5 + 0.5) * h;
+        const targetX = (tempVec.x * 0.5 + 0.5) * w;
+        const targetY = (-tempVec.y * 0.5 + 0.5) * h;
 
-        // Позиционируем оверлей: карусель по центру над меткой
-        carousel.style.left = `${x}px`;
-        carousel.style.top = `${y}px`;
+        // Сглаживание: плавно приближаемся к целевой позиции
+        if (smoothX === null) {
+          // Первый кадр после появления — сразу ставим в цель
+          smoothX = targetX;
+          smoothY = targetY;
+        } else {
+          smoothX += (targetX - smoothX) * LERP_FACTOR;
+          smoothY += (targetY - smoothY) * LERP_FACTOR;
+        }
 
-        // Опционально: масштаб по расстоянию (чем дальше — тем меньше)
-        // tempVec.z — NDC глубина, можно использовать для scale
+        carousel.style.left = `${smoothX}px`;
+        carousel.style.top = `${smoothY}px`;
       }
 
       // ===== Отслеживание метки =====
@@ -239,7 +256,7 @@
 
           renderer.setAnimationLoop(() => {
             renderer.render(scene, camera);
-            updateOverlayPosition(); // двигаем HTML-карусель за меткой
+            updateOverlayPosition(); // двигаем HTML-карусель за меткой со сглаживанием
           });
         } catch (e) {
           console.error(e);

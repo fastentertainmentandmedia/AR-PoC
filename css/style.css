@@ -211,58 +211,117 @@ footer a { color: var(--accent); text-decoration: none; }
 .ar-overlay {
   position: absolute;
   inset: 0;
-  pointer-events: none;   /* слой не блокирует свайпы */
+  pointer-events: none;
   z-index: 10;
 }
 .ar-overlay[hidden] { display: none; }
 
+/* --- Стеклянная карточка --- */
 .ar-carousel {
   position: absolute;
-  width: 260px;
-  transform: translate(-50%, -100%); /* центрируем над точкой метки */
-  pointer-events: auto;              /* сама карусель ловит касания */
+  width: 220px;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: 24px;
+
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.30),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   user-select: none;
   -webkit-user-select: none;
-  transition: left 0.05s linear, top 0.05s linear;
+  /*transition: left 0.05s linear, top 0.05s linear;*/
 }
 
+/* --- Трек слайдов --- */
 .ar-carousel-track {
   display: flex;
   transition: transform 0.25s ease;
   will-change: transform;
 }
 
+/* --- Вертикальный слайд --- */
 .ar-slide {
-  width: 260px;
-  flex: 0 0 260px;
-  background: #fff;
-  border-radius: 16px;
+  width: 220px;
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  margin-right: 12px;
+  border-right: 1px solid rgba(255, 255, 255, 0.15);
+}
+.ar-slide:last-child { border-right: none; }
+
+/* --- Верх: цветной блок --- */
+.ar-slide-img {
+  width: 100%;
+  height: 180px;
+  flex-shrink: 0;
+  position: relative;
 }
 
-.ar-slide-img { width: 100%; height: 140px; }
+/* Блик поверх цветного блока */
+.ar-slide-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0) 50%
+  );
+  pointer-events: none;
+}
 
-.ar-slide-body { padding: 12px 14px 16px; }
-.ar-slide-body h3 { font-size: 16px; margin: 0 0 4px; color: #2b2320; }
-.ar-slide-body p { font-size: 13px; margin: 0; color: #6a5a50; line-height: 1.4; }
+/* --- Низ: контрастный текст --- */
+.ar-slide-body {
+  padding: 14px 16px 18px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
 
+.ar-slide-body h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+
+.ar-slide-body p {
+  font-size: 13px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.80);
+  line-height: 1.45;
+}
+
+/* --- Точки --- */
 .ar-dots {
   display: flex;
   justify-content: center;
   gap: 6px;
-  margin-top: 10px;
+  padding: 10px 0 12px;
+  background: rgba(0, 0, 0, 0.30);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
 }
+
 .ar-dot {
-  width: 8px; height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
-  transition: background 0.2s ease;
+  background: rgba(255, 255, 255, 0.30);
+  transition: background 0.2s ease, transform 0.2s ease;
   cursor: pointer;
 }
-.ar-dot.active { background: #b4653a; }
+
+.ar-dot.active {
+  background: #ffffff;
+  transform: scale(1.25);
+}
