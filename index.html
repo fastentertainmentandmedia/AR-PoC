@@ -57,6 +57,12 @@
     const DUCK_SCREEN_POS = new THREE.Vector3(0.75, -0.55, -1);
     // =========================================================
 
+    // ===== Фиксированная позиция карусели после «отвязки» от метки =====
+    // (в пикселях, относительно левого верхнего угла контейнера)
+    // Если null — карусель встанет в центр экрана при первом срабатывании
+    const CAROUSEL_FIXED_POS = null;
+    // ==================================================================
+
     const slides = [
       { title: 'Эспрессо',   text: 'Крепкий, 30 мл. Основной.',        color: '#6f4e37' },
       { title: 'Капучино',   text: 'Эспрессо + молоко + пена.',        color: '#b08968' },
@@ -119,12 +125,39 @@
       const clock = new THREE.Clock();
       let duckMixer = null;
       let duckModel = null;
+      let duckAction = null;
+      let duckBounce = 0;
 
       const dracoLoader = new DRACOLoader();
       dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
 
       const loader = new GLTFLoader();
       loader.setDRACOLoader(dracoLoader);
+
+      // ===== Raycaster для тапа по модели =====
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      container.addEventListener('pointerdown', (event) => {
+        if (!duckModel) return;
+
+        const rect = container.getBoundingClientRect();
+        pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(duckModel, true);
+
+        if (hits.length > 0) {
+          console.log('Тап по утке!');
+          if (duckAction) {
+            duckAction.reset().play();
+          } else {
+            duckBounce = 1.0;
+          }
+        }
+      });
+      // ============================================
 
       loader.load(
         'assets/models/duck.glb',
@@ -138,24 +171,20 @@
 
           if (gltf.animations && gltf.animations.length > 0) {
             duckMixer = new THREE.AnimationMixer(duckModel);
-            const action = duckMixer.clipAction(gltf.animations[0]);
-            action.play();
+            duckAction = duckMixer.clipAction(gltf.animations[0]);
           }
 
           // ===== lil-gui для отладки =====
           const gui = new GUI({ title: 'Duck Debug' });
 
-          // Масштаб
           gui.add(duckModel.scale, 'x', 0.1, 3, 0.05)
             .name('Scale')
             .onChange(v => duckModel.scale.setScalar(v));
 
-          // Повороты (в радианах)
           gui.add(duckModel.rotation, 'x', -Math.PI, Math.PI, 0.05).name('Rot X');
           gui.add(duckModel.rotation, 'y', -Math.PI, Math.PI, 0.05).name('Rot Y');
           gui.add(duckModel.rotation, 'z', -Math.PI, Math.PI, 0.05).name('Rot Z');
 
-          // Позиция на экране (NDC) — полезно для подбора DUCK_SCREEN_POS
           gui.add(DUCK_SCREEN_POS, 'x', -1, 1, 0.05).name('Screen X');
           gui.add(DUCK_SCREEN_POS, 'y', -1, 1, 0.05).name('Screen Y');
           gui.add(DUCK_SCREEN_POS, 'z', -2, -0.1, 0.05).name('Screen Z');
@@ -228,11 +257,28 @@
         texture.needsUpdate = true;
       }
 
+      // ===== Состояние «контент активирован» =====
+      // После первого onTargetFound контент отвязывается от метки и остаётся на экране
+      let contentActivated = false;
+      let frozenX = null;
+      let frozenY = null;
+
       const tempVec = new THREE.Vector3();
       let smoothX = null;
       let smoothY = null;
 
       function updateOverlayPosition() {
+        // Если контент уже активирован — карусель стоит на месте
+        if (contentActivated) {
+          arOverlay.hidden = false;
+          if (frozenX !== null) {
+            carousel.style.left = `${frozenX}px`;
+            carousel.style.top = `${frozenY}px`;
+          }
+          return;
+        }
+
+        // До активации — карусель следует за меткой (как раньше)
         if (!anchor.group.visible) {
           arOverlay.hidden = true;
           smoothX = null;
@@ -263,19 +309,41 @@
       function updateDuckPosition() {
         if (!duckModel) return;
         duckModel.position.copy(DUCK_SCREEN_POS).unproject(camera);
-        //duckModel.lookAt(camera.position);
+
+        if (duckBounce > 0) {
+          duckBounce = Math.max(0, duckBounce - 0.03);
+          duckModel.position.y += Math.sin(duckBounce * Math.PI) * 0.15;
+        }
       }
 
+      // ===== Метка как триггер: при первом срабатывании «замораживаем» карусель =====
       anchor.onTargetFound = () => {
+        if (!contentActivated) {
+          contentActivated = true;
+
+          // Вычисляем позицию карусели: либо фиксированная, либо по центру экрана
+          if (CAROUSEL_FIXED_POS) {
+            frozenX = CAROUSEL_FIXED_POS.x;
+            frozenY = CAROUSEL_FIXED_POS.y;
+          } else {
+            frozenX = container.clientWidth / 2;
+            frozenY = container.clientHeight / 2;
+          }
+
+          console.log('[AR] Контент активирован, карусель зафиксирована в', frozenX, frozenY);
+        }
+
         arOverlay.hidden = false;
         anchor.group.visible = true;
         scanHint.hidden = true;
       };
+
+      // Потеря метки больше не скрывает контент — он уже «отвязан»
       anchor.onTargetLost = () => {
-        arOverlay.hidden = true;
         anchor.group.visible = false;
-        scanHint.hidden = false;
+        // Не скрываем arOverlay и не показываем scanHint — контент остался
       };
+      // ==========================================================================
 
       // ===== Освещение для 3D-модели =====
       const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
@@ -317,10 +385,21 @@
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
             fitVideoTexture(videoTexture, video, container);
+
+            // Если контент уже активирован, а размер окна изменился —
+            // пересчитываем фиксированную позицию по центру
+            if (contentActivated && !CAROUSEL_FIXED_POS) {
+              frozenX = container.clientWidth / 2;
+              frozenY = container.clientHeight / 2;
+            }
           }, 300);
 
           window.addEventListener('resize', () => {
             fitVideoTexture(videoTexture, video, container);
+            if (contentActivated && !CAROUSEL_FIXED_POS) {
+              frozenX = container.clientWidth / 2;
+              frozenY = container.clientHeight / 2;
+            }
           });
 
           renderer.setAnimationLoop(() => {
@@ -339,12 +418,6 @@
       }
 
       startAR();
-
-      // Если понадобится вернуть модалку — раскомментируйте:
-      // introOkBtn.addEventListener('click', () => {
-      //   introBackdrop.hidden = true;
-      //   startAR();
-      // });
     });
   </script>
 </body>
