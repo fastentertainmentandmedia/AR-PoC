@@ -35,8 +35,8 @@
     </div>
   </div>
 
-  <!-- ===== Модалка с инструкцией ===== -->
-  <div class="intro-backdrop" id="introBackdrop">
+  <!-- ===== Модалка с инструкцией (СКРЫТА для дебага) ===== -->
+  <div class="intro-backdrop" id="introBackdrop" hidden>
     <div class="intro-modal" role="dialog" aria-modal="true" aria-labelledby="introTitle">
       <h2 id="introTitle">AR-меню</h2>
       <p>Наведите камеру на метку на столе или стакане — появится карусель с блюдами.</p>
@@ -49,12 +49,12 @@
     import { MindARThree } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import GUI from 'three/addons/libs/lil-gui.module.min.js';
 
     const LERP_FACTOR = 0.08;
 
     // ===== Экранная позиция утки (NDC: x -1..1, y -1..1) =====
-    // (0.75, -0.55) — правый нижний угол; z = -1 — на расстоянии 1 от камеры
-    const DUCK_SCREEN_POS = new THREE.Vector3(0, -0.8, -1);
+    const DUCK_SCREEN_POS = new THREE.Vector3(0.75, -0.55, -1);
     // =========================================================
 
     const slides = [
@@ -131,13 +131,9 @@
         (gltf) => {
           duckModel = gltf.scene;
 
-          duckModel.scale.set(1.2, 1.2, 1.2);
-          duckModel.rotation.x = Math.PI / 2;
-          duckModel.rotation.z = -Math.PI / 2;
-          duckModel.rotation.y = -Math.PI / 2;
+          duckModel.scale.set(0.7, 0.7, 0.7);
+          duckModel.rotation.set(0, 0, 0);
 
-          // ВАЖНО: добавляем в scene, а не в anchor.group —
-          // утка не привязана к метке
           scene.add(duckModel);
 
           if (gltf.animations && gltf.animations.length > 0) {
@@ -145,6 +141,25 @@
             const action = duckMixer.clipAction(gltf.animations[0]);
             action.play();
           }
+
+          // ===== lil-gui для отладки =====
+          const gui = new GUI({ title: 'Duck Debug' });
+
+          // Масштаб
+          gui.add(duckModel.scale, 'x', 0.1, 3, 0.05)
+            .name('Scale')
+            .onChange(v => duckModel.scale.setScalar(v));
+
+          // Повороты (в радианах)
+          gui.add(duckModel.rotation, 'x', -Math.PI, Math.PI, 0.05).name('Rot X');
+          gui.add(duckModel.rotation, 'y', -Math.PI, Math.PI, 0.05).name('Rot Y');
+          gui.add(duckModel.rotation, 'z', -Math.PI, Math.PI, 0.05).name('Rot Z');
+
+          // Позиция на экране (NDC) — полезно для подбора DUCK_SCREEN_POS
+          gui.add(DUCK_SCREEN_POS, 'x', -1, 1, 0.05).name('Screen X');
+          gui.add(DUCK_SCREEN_POS, 'y', -1, 1, 0.05).name('Screen Y');
+          gui.add(DUCK_SCREEN_POS, 'z', -2, -0.1, 0.05).name('Screen Z');
+          // =================================
         },
         undefined,
         (error) => {
@@ -245,15 +260,11 @@
         carousel.style.top = `${smoothY}px`;
       }
 
-      // ===== Независимая позиция утки на экране =====
       function updateDuckPosition() {
         if (!duckModel) return;
-        // unproject переводит NDC-координаты в мировые, используя текущую камеру
         duckModel.position.copy(DUCK_SCREEN_POS).unproject(camera);
-        // Утка смотрит на камеру — чтобы всегда была «лицом» к пользователю
-        duckModel.lookAt(camera.position);
+        //duckModel.lookAt(camera.position);
       }
-      // ===========================================
 
       anchor.onTargetFound = () => {
         arOverlay.hidden = false;
@@ -279,9 +290,8 @@
       scene.add(backLight);
       // =====================================
 
-      // ===== Запуск камеры по кнопке ОК =====
-      introOkBtn.addEventListener('click', async () => {
-        introBackdrop.hidden = true;
+      // ===== Запуск камеры: модалка скрыта, старт автоматический =====
+      async function startAR() {
         try {
           await mindarThree.start();
 
@@ -317,7 +327,7 @@
             const delta = clock.getDelta();
             if (duckMixer) duckMixer.update(delta);
 
-            updateDuckPosition();   // утка в фиксированной точке экрана
+            updateDuckPosition();
 
             renderer.render(scene, camera);
             updateOverlayPosition();
@@ -326,7 +336,15 @@
           console.error(e);
           alert('Не удалось запустить камеру. Проверьте HTTPS и разрешение.');
         }
-      });
+      }
+
+      startAR();
+
+      // Если понадобится вернуть модалку — раскомментируйте:
+      // introOkBtn.addEventListener('click', () => {
+      //   introBackdrop.hidden = true;
+      //   startAR();
+      // });
     });
   </script>
 </body>
